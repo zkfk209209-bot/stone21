@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>돌다리 건너기 게임</title>
+<style>
+body{margin:0; font-family: "Noto Sans KR", sans-serif;}
+.header{width:100%; text-align:center; font-size:28px; font-weight:bold; padding:16px; background:#ffd27f;}
+.container{position:relative; width:100%; max-width:1100px; margin:auto; height:600px; display:flex; background:linear-gradient(to bottom,#9fe6f0,#64c7db);}
+.land{width:140px; background:linear-gradient(to bottom,#78c966,#4f9233); display:flex; flex-direction:column; align-items:center; justify-content:flex-start; padding-top:20px;}
+.land.right{margin-left:auto;}
+.shore{width:80%; height:40px; background:linear-gradient(to bottom,#fff8d8,#fff); border-radius:10px; text-align:center; line-height:40px; font-weight:bold; margin-bottom:10px;}
+.pond{flex:1; display:flex; align-items:center; justify-content:center; position:relative;}
+.stone-grid{display:grid; grid-template-columns:repeat(6,1fr); grid-template-rows:repeat(2,100px); gap:20px 18px; width:100%; max-width:800px;}
+.stone{background:#e6dfcc; display:flex; justify-content:center; align-items:center; font-weight:bold; cursor:pointer; box-shadow:0 6px 12px rgba(0,0,0,0.1); transition:transform .2s; user-select:none;}
+.stone.shape1{border-radius:50% 45% 60% 40% / 45% 55% 40% 50%;}
+.stone.shape2{border-radius:60% 40% 45% 50% / 45% 50% 40% 55%;}
+.stone.shape3{border-radius:48% 52% 48% 52% / 50% 45% 55% 40%;}
+.stone.shape4{border-radius:55% 45% 60% 35% / 45% 50% 35% 55%;}
+.stone.shape5{border-radius:50% 60% 40% 60% / 55% 40% 60% 35%;}
+.stone.shape6{border-radius:40% 55% 60% 45% / 60% 45% 50% 45%;}
+.stone.broken{animation:breakStone .9s forwards;}
+@keyframes breakStone{0%{transform:scale(1);}50%{transform:rotate(-20deg) scale(.85) translateY(8px);}100%{transform:rotate(60deg) translateY(220px) scale(.2); opacity:0; visibility:hidden;}}
+#boy{position:absolute; width:80px; height:140px; left:150px; bottom:70px; transition:left .6s, bottom .6s; z-index:10;}
+#boy .head{position:absolute; width:50px; height:50px; border-radius:50%; background:linear-gradient(to bottom,#ffd9b3,#f6c79a); top:0; left:50%; transform:translateX(-50%);}
+#boy .hair{position:absolute; width:44px; height:24px; background:#623d2b; border-radius:40% 40% 20% 20%; top:2px; left:3px;}
+#boy .face{position:absolute; width:36px; height:18px; top:12px; left:50%; transform:translateX(-50%); display:flex; justify-content:space-between;}
+.eye{width:6px; height:6px; background:#231817; border-radius:50%;}
+.smile{width:18px; height:10px; border-bottom:3px solid rgba(20,20,20,0.6); border-radius:0 0 50% 50%; transform:translateY(6px);}
+#boy .torso{position:absolute; width:48px; height:60px; background:linear-gradient(to bottom,#6fb6ff,#3b78f6); border-radius:10px; bottom:40px; left:50%; transform:translateX(-50%);}
+#boy .arm{position:absolute; width:12px; height:48px; background:linear-gradient(to bottom,#ffd9b3,#f6c79a); top:58px; border-radius:8px;}
+#boy .arm.left{left:22px; transform:rotate(-20deg);}
+#boy .arm.right{right:22px; transform:rotate(20deg);}
+#boy .leg{position:absolute; width:12px; height:48px; background:linear-gradient(to bottom,#334cff,#1f49d6); bottom:0; border-radius:8px;}
+#boy .leg.left{left:22px;}
+#boy .leg.right{right:22px;}
+.msg{position:absolute; top:10px; left:50%; transform:translateX(-50%); background:#fff; padding:10px 18px; border-radius:12px; font-weight:bold; display:none; z-index:20;}
+.left-panel{position:absolute; top:10px; left:10px; background:rgba(255,255,255,0.7); padding:10px; border-radius:10px; font-weight:bold;}
+#timer{margin-top:8px;}
+button{padding:6px 10px; font-weight:bold; cursor:pointer;}
+</style>
+</head>
+<body>
+<div class="header">돌다리 건너기 게임</div>
+<div class="container">
+  <div class="land left">
+    <div class="shore">출발지</div>
+  </div>
+  <div class="pond">
+    <div class="stone-grid" id="stoneGrid"></div>
+    <div id="boy">
+      <div class="head"><div class="hair"></div><div class="face"><div class="eye"></div><div class="smile"></div><div class="eye"></div></div></div>
+      <div class="torso"></div>
+      <div class="arm left"></div><div class="arm right"></div>
+      <div class="leg left"></div><div class="leg right"></div>
+    </div>
+    <div class="msg" id="msg"></div>
+    <div class="left-panel">
+      단어: <span id="currentWord">—</span><br>
+      <div id="timer">Time: 60s</div>
+      <button id="restartBtn">다시 시작</button>
+    </div>
+  </div>
+  <div class="land right">
+    <div class="shore">도착지</div>
+  </div>
+</div>
+
+<script>
+const WORD_POOL=[
+  {w:"apple", m:"사과"},{w:"book", m:"책"},{w:"cat", m:"고양이"},{w:"dog", m:"강아지"},
+  {w:"sun", m:"태양"},{w:"water", m:"물"},{w:"school", m:"학교"},{w:"flower", m:"꽃"},
+  {w:"car", m:"자동차"},{w:"tree", m:"나무"},{w:"milk", m:"우유"},{w:"shoe", m:"신발"},
+  {w:"chair", m:"의자"},{w:"table", m:"테이블"},{w:"bird", m:"새"},{w:"fish", m:"물고기"},
+  {w:"happy", m:"행복한"},{w:"run", m:"달리다"},{w:"eat", m:"먹다"},{w:"cold", m:"추운"}
+];
+const TOTAL=6;
+let questions=[],current=0,timeLeft=60,timerId=null,gameOver=false;
+const stoneGrid=document.getElementById('stoneGrid');
+const currentWordText=document.getElementById('currentWord');
+const timerElem=document.getElementById('timer');
+const msgElem=document.getElementById('msg');
+const boy=document.getElementById('boy');
+
+function shuffle(arr){for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}return arr;}
+function sample(arr,n){return shuffle(arr.slice()).slice(0,n);}
+function buildGrid(){
+  stoneGrid.innerHTML='';
+  for(let r=0;r<2;r++){
+    for(let c=0;c<6;c++){
+      const div=document.createElement('div');
+      const shape='shape'+(((c)%6)+1);
+      div.className='stone '+shape;
+      div.dataset.row=r; div.dataset.col=c;
+      div.innerHTML='<span></span>';
+      stoneGrid.appendChild(div);
+    }
+  }
+}
+function resetBoy(){
+  boy.style.left='150px'; boy.style.bottom='70px'; boy.style.opacity=1;
+}
+function populateQuestion(){
+  const q=questions[current];
+  currentWordText.textContent=q.w;
+  const stones=stoneGrid.querySelectorAll('.stone');
+
+  // 왼쪽 1열→2행 순서에 정답 표시
+  const correctCol=current; // 0~5
+  const correctRow=current<3?0:1;
+  stones.forEach(s=>{
+    s.dataset.correct='0'; 
+    s.querySelector('span').textContent='';
+  });
+  stones[correctRow*6+correctCol].dataset.correct='1';
+  stones[correctRow*6+correctCol].querySelector('span').textContent=q.m;
+
+  // 나머지 돌에 임의 오답 채우기
+  const decoys=sample(WORD_POOL.filter(x=>x.w!==q.w),5).map(x=>x.m);
+  let idx=0;
+  stones.forEach((s,i)=>{
+    if(s.dataset.correct==='0'){ s.querySelector('span').textContent=decoys[idx++] }
+    s.classList.remove('broken'); 
+    s.onclick=onStoneClick;
+  });
+}
+function onStoneClick(e){
+  if(gameOver) return;
+  const s=e.currentTarget;
+  moveBoyToElement(s,()=>{
+    if(s.dataset.correct==='1'){
+      showMsg('Correct!',true);
+      if(current===TOTAL-1){setTimeout(()=>{moveBoyToRightLand();showMsg('모든 문제 완료! 🎉',true);gameOver=true;},600);}
+      else{current++; populateQuestion();}
+    } else {
+      showMsg('Lose',false); s.classList.add('broken');
+      setTimeout(()=>{boy.style.bottom='0'; boy.style.opacity=0; gameOver=true;},500);
+    }
+  });
+}
+function moveBoyToElement(el,cb){
+  const rect=el.getBoundingClientRect();
+  const gridRect=stoneGrid.getBoundingClientRect();
+  const left=rect.left-gridRect.left+(rect.width/2)-40;
+  boy.style.left=left+'px'; boy.style.bottom='60px';
+  setTimeout(cb,400);
+}
+function moveBoyToRightLand(){
+  const rightLand=document.querySelector('.land.right').getBoundingClientRect();
+  const play=document.querySelector('.pond').getBoundingClientRect();
+  const leftPos=rightLand.left-play.left+(rightLand.width/2)-40;
+  boy.style.left=leftPos+'px'; boy.style.bottom='70px';
+}
+function showMsg(text,ok=true){
+  msgElem.textContent=text; msgElem.style.background=ok?'#dfffe0':'#ffe0e0'; msgElem.style.display='block';
+  setTimeout(()=>msgElem.style.display='none',1000);
+}
+function startTimer(){
+  clearInterval(timerId); timeLeft=60; timerElem.textContent='Time: 60s';
+  timerId=setInterval(()=>{if(gameOver) return; timeLeft--; timerElem.textContent='Time: '+timeLeft+'s'; if(timeLeft<=0){clearInterval(timerId);gameOver=true;showMsg('시간 종료',false);}},1000);
+}
+function setup(){
+  questions=sample(WORD_POOL,TOTAL); current=0; gameOver=false;
+  buildGrid(); resetBoy(); populateQuestion(); startTimer();
+}
+document.getElementById('restartBtn').onclick=setup;
+setup();
+</script>
+</body>
+</html>
